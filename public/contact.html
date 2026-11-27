@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Contact - Acme Co</title>
+<style>body{font:16px/1.5 system-ui,sans-serif;max-width:720px;margin:2rem auto;padding:0 1rem}label{display:block;margin:.8rem 0 .2rem}input,select,textarea{width:100%;padding:.5rem;box-sizing:border-box}button[type=submit]{margin-top:1rem;padding:.6rem 1.2rem}</style>
+</head><body>
+<nav><a href="/">Home</a> | <a href="/pricing.html">Pricing</a> | <a href="/about.html">About</a> | <a href="/contact.html">Contact</a></nav>
+<h1>Contact us</h1>
+<form id="contact" action="/thanks.html" method="get">
+<label for="name">Full name</label><input id="name" name="name" required autocomplete="name">
+<label for="email">Email</label><input id="email" name="email" type="email" required autocomplete="email">
+<label for="topic">Topic</label><select id="topic" name="topic"><option>Sales</option><option>Support</option><option>Other</option></select>
+<label for="message">Message</label><textarea id="message" name="message" rows="4" required></textarea>
+<button type="submit">Send</button></form>
+<script src="/assistant/assistant.js" defer></script>
+</body></html>
