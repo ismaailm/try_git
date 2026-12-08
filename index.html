@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Make a request – Council conversational form</title>
+<style>
+  :root{
+    --bg:#f4f1ea; --card:#fff; --ink:#1b2a33; --muted:#5a6a73; --line:#d9d4c7;
+    --primary:#0b5c66; --primary-ink:#fff; --primary-soft:#dff0f1;
+    --accent:#0b5c66; --warn:#8a4b00; --warn-soft:#fff3df; --danger:#a12622;
+    --radius:16px;
+  }
+  body.staff{ --accent:#8a4b00; --primary:#6b3a00; --primary-soft:#fbe9cc; --bg:#f6f0e6; }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column;align-items:center}
+  .app{width:100%;max-width:680px;min-height:100%;display:flex;flex-direction:column;background:var(--card);
+    border-left:1px solid var(--line);border-right:1px solid var(--line)}
+  header{padding:14px 20px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;
+    background:var(--primary);color:var(--primary-ink)}
+  header h1{font:600 1.1rem/1.2 Georgia,"Times New Roman",serif;margin:0;flex:1}
+  .pill{font-size:.75rem;font-weight:600;letter-spacing:.04em;text-transform:uppercase;
+    padding:3px 10px;border-radius:99px;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.4)}
+  .linkbtn{background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:2px}
+  header .linkbtn{font-size:.85rem}
+  .banner{background:var(--warn-soft);color:var(--warn);padding:8px 20px;font-size:.9rem;border-bottom:1px solid #ecd6ad}
+  #log{flex:1;overflow-y:auto;padding:20px;display:flex;flex-direction:column;gap:10px}
+  .msg{flex-shrink:0;max-width:88%;padding:10px 14px;border-radius:var(--radius);white-space:pre-wrap;overflow-wrap:anywhere}
+  .msg.bot{background:#eef2f3;border-bottom-left-radius:4px;align-self:flex-start}
+  .msg.bot.note{background:var(--primary-soft)}
+  .msg.user{background:var(--primary);color:var(--primary-ink);border-bottom-right-radius:4px;align-self:flex-end}
+  .msg .hint{display:block;font-size:.85rem;color:var(--muted);margin-top:2px}
+  .msg.new{animation:pop .25s ease-out}
+  @keyframes pop{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  @media (prefers-reduced-motion:reduce){.msg.new{animation:none}}
+  .summary{flex-shrink:0;align-self:stretch;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+  .summary h2{margin:0;padding:10px 14px;font-size:1rem;background:#eef2f3}
+  .summary dl{margin:0}
+  .row{display:grid;grid-template-columns:140px 1fr auto;gap:8px;padding:8px 14px;border-top:1px solid var(--line);align-items:start}
+  .row dt{color:var(--muted);font-size:.9rem}
+  .row dd{margin:0;overflow-wrap:anywhere;white-space:pre-wrap}
+  .row .linkbtn{color:var(--primary);font-size:.9rem}
+  .row.internal{background:var(--warn-soft)}
+  #input{border-top:1px solid var(--line);padding:14px 20px 18px;background:#fbfaf7}
+  .choices{display:flex;flex-wrap:wrap;gap:8px}
+  .choices button, .btn{font:inherit;padding:10px 16px;border-radius:99px;border:1.5px solid var(--primary);
+    background:#fff;color:var(--primary);cursor:pointer;min-height:44px;text-align:left}
+  .choices button:hover,.btn:hover{background:var(--primary-soft)}
+  .btn.primary{background:var(--primary);color:var(--primary-ink)}
+  .btn.primary:hover{filter:brightness(1.12)}
+  .btn.suggested{font-weight:600}
+  form.ask{display:flex;flex-direction:column;gap:8px}
+  .field{display:flex;gap:8px;align-items:flex-end}
+  .field input,.field textarea{flex:1;font:inherit;padding:10px 12px;border:1.5px solid #8b979d;border-radius:12px;min-height:44px;background:#fff;color:var(--ink)}
+  .field textarea{min-height:88px;resize:vertical}
+  .signin{display:flex;flex-direction:column;gap:8px}
+  label.l{font-size:.9rem;color:var(--muted)}
+  .err{color:var(--danger);font-size:.9rem;min-height:1.2em;margin:0}
+  .tools{display:flex;gap:14px;margin-top:10px;font-size:.9rem;flex-wrap:wrap}
+  .tools .linkbtn{color:var(--muted)}
+  :focus-visible{outline:3px solid #f0a800;outline-offset:2px}
+  .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  .done{display:flex;flex-direction:column;gap:12px}
+  .ref{font:700 1.5rem/1 ui-monospace,Menlo,monospace;background:var(--primary-soft);padding:12px 16px;border-radius:12px;letter-spacing:.04em;align-self:flex-start}
+  footer{padding:10px 20px;font-size:.8rem;color:var(--muted);border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  @media (max-width:520px){.row{grid-template-columns:1fr auto}.row dt{grid-column:1/-1}.msg{max-width:94%}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1 id="title">Anytown Council</h1>
+    <span class="pill" id="modepill">Online request</span>
+    <button class="linkbtn" id="signout" hidden>Sign out</button>
+  </header>
+  <div class="banner" id="banner" hidden></div>
+  <div id="log" aria-label="Conversation"></div>
+  <div class="sr" id="live" aria-live="polite"></div>
+  <div id="input"></div>
+  <footer>
+    <span id="foot-left"></span>
+    <span id="foot-right"></span>
+  </footer>
+</div>
+
+<script>
+/* ============ Configuration (edit for your council) ============ */
+const CONFIG = {
+  council: 'Anytown Council',
+  emergencyLine: '999',
+  // DEMO ONLY: replace with your SSO / identity provider. Anything in this file is public.
+  staffDemoCode: 'council',
+  responseTimes: { Routine: 'within 10 working days', Urgent: 'within 1 working day', Emergency: 'today – please also phone us on 01234 567 890' },
+  teams: ['Customer Services','Waste & Recycling','Highways','Street Cleansing','Housing Services','Planning','Parking Services','Revenues & Benefits'],
+  channels: ['Phone','Email','In person','Letter','Social media']
+};
+
+/* ============ Mode ============ */
+const params = new URLSearchParams(location.search);
+const MODE = params.get('source') === 'staff' ? 'staff' : 'public';   // ?source=staff
+const isStaff = MODE === 'staff';
+document.body.classList.toggle('staff', isStaff);
+
+const store = {
+  get user(){ try{return sessionStorage.getItem('council_staff')}catch(e){return null} },
+  set user(v){ try{ v ? sessionStorage.setItem('council_staff',v) : sessionStorage.removeItem('council_staff') }catch(e){} },
+  get requests(){ try{return JSON.parse(localStorage.getItem('council_requests')||'[]')}catch(e){return []} },
+  add(r){ try{ const all=this.requests; all.push(r); localStorage.setItem('council_requests',JSON.stringify(all)) }catch(e){} }
+};
+
+/* ============ Conversation definition ============ */
+const CATS = [
+  {value:'bins',    label:'🗑️ Bins & recycling',           team:'Waste & Recycling'},
+  {value:'roads',   label:'🛣️ Roads, pavements & lighting', team:'Highways'},
+  {value:'flytip',  label:'🚯 Fly-tipping & litter',        team:'Street Cleansing'},
+  {value:'housing', label:'🏠 Housing',                     team:'Housing Services'},
+  {value:'planning',label:'📐 Planning & trees',            team:'Planning'},
+  {value:'parking', label:'🅿️ Parking',                     team:'Parking Services'},
+  {value:'ctax',    label:'💷 Council tax',                 team:'Revenues & Benefits'},
+  {value:'other',   label:'💬 Something else',              team:'Customer Services'}
+];
+const catOf = a => CATS.find(c=>c.value===a.category);
+const c = (cat, s) => ({...s, cat, when: a => a.category===cat && (s.when ? s.when(a) : true)});
+const opts = list => list.map(x => typeof x==='string' ? {value:x,label:x} : x);
+
+// type: choice | text | long | email | phone | date
+// ask / hint: string or [publicText, staffText]
+const STEPS = [
+  {id:'category', label:'Topic', type:'choice',
+   ask:['What do you need help with?','What is the request about?'],
+   options:()=>CATS},
+
+  /* ---- Bins ---- */
+  c('bins',{id:'issue',label:'Issue',type:'choice',ask:['What’s the problem with your bins?','What is the bin issue?'],
+    options:()=>opts(['Missed collection','Damaged or missing bin','Request a new or extra bin','Overflowing communal bin','Something else'])}),
+  c('bins',{id:'binType',label:'Bin type',type:'choice',ask:'Which bin is it?',when:a=>a.issue!=='Something else',
+    options:()=>opts(['General waste','Recycling','Food waste','Garden waste','Not sure'])}),
+  c('bins',{id:'missedDate',label:'Missed on',type:'date',ask:'What date should it have been collected?',when:a=>a.issue==='Missed collection',noFuture:true}),
+  c('bins',{id:'location',label:'Address',type:'text',ask:['What’s the address?','What’s the address of the property?'],placeholder:'e.g. 12 High Street'}),
+
+  /* ---- Roads ---- */
+  c('roads',{id:'issue',label:'Issue',type:'choice',ask:'What have you spotted?',
+    options:()=>opts(['Pothole','Damaged pavement','Street light not working','Blocked drain or flooding','Damaged road sign','Something else'])}),
+  c('roads',{id:'danger',label:'Immediate danger?',type:'choice',ask:['Is it an immediate danger to people, for example a very deep hole or a live wire?','Is there an immediate danger to the public?'],
+    options:()=>[{value:'no',label:'No'},{value:'yes',label:'Yes, it’s dangerous'}],
+    note:v=>v==='yes'?`If anyone is in immediate danger, call ${CONFIG.emergencyLine} first. We’ll mark this as urgent.`:null}),
+  c('roads',{id:'location',label:'Location',type:'text',ask:'Where is it? A street name and nearest house number or landmark is ideal.',placeholder:'e.g. Mill Lane, outside number 8'}),
+
+  /* ---- Fly-tipping ---- */
+  c('flytip',{id:'issue',label:'Issue',type:'choice',ask:'What would you like to report?',
+    options:()=>opts(['Fly-tipped rubbish','Litter or overflowing public bin','Dog fouling','Graffiti','Something else'])}),
+  c('flytip',{id:'size',label:'Amount',type:'choice',ask:'Roughly how much is there?',when:a=>a.issue==='Fly-tipped rubbish',
+    options:()=>opts(['A bag or two','Car boot load','Van load or more','Hazardous (asbestos, chemicals, needles)']),
+    note:v=>v&&v.startsWith('Hazardous')?'Please don’t touch it. We’ll send this to the team as urgent.':null}),
+  c('flytip',{id:'location',label:'Location',type:'text',ask:'Where is it?',placeholder:'e.g. Layby on Station Road'}),
+
+  /* ---- Housing ---- */
+  c('housing',{id:'issue',label:'Issue',type:'choice',ask:'What do you need?',
+    options:()=>opts(['Repair to a council home','Apply for housing','I’m homeless or about to be','Something else']),
+    note:v=>v&&v.startsWith('I’m homeless')?'Thank you for telling us. We’ll treat this as urgent and a housing adviser will contact you.':null}),
+  c('housing',{id:'repairUrgency',label:'Repair urgency',type:'choice',ask:'How urgent is the repair?',when:a=>a.issue==='Repair to a council home',
+    options:()=>opts(['No heating, hot water or power','Leak or damp','Broken door or window lock','Other, not urgent'])}),
+  c('housing',{id:'location',label:'Address',type:'text',ask:['What’s your address?','What’s the property address?'],placeholder:'e.g. Flat 3, 12 High Street',when:a=>!a.issue||!a.issue.startsWith('Apply')}),
+
+  /* ---- Planning ---- */
+  c('planning',{id:'issue',label:'Issue',type:'choice',ask:'What is it about?',
+    options:()=>opts(['Question about an application','Report possible unauthorised building work','Advice before I apply','Trees or hedges','Something else'])}),
+  c('planning',{id:'planRef',label:'Application ref',type:'text',optional:true,ask:'Do you have an application reference? (You can skip this.)',placeholder:'e.g. 24/01234/FUL',when:a=>a.issue==='Question about an application'}),
+  c('planning',{id:'location',label:'Site address',type:'text',ask:'What’s the address of the site?',placeholder:'e.g. 4 Church Road'}),
+
+  /* ---- Parking ---- */
+  c('parking',{id:'issue',label:'Issue',type:'choice',ask:'What can we help with?',
+    options:()=>opts(['Residents’ permit','Blue Badge','Query a parking fine (PCN)','Report illegal parking','Something else'])}),
+  c('parking',{id:'vrm',label:'Vehicle reg',type:'text',optional:true,ask:'What’s the vehicle registration? (You can skip this.)',placeholder:'e.g. AB12 CDE',
+    when:a=>/fine|illegal|permit/i.test(a.issue||'')}),
+  c('parking',{id:'location',label:'Location',type:'text',ask:'Which street or car park?',placeholder:'e.g. Market Place car park',when:a=>a.issue==='Report illegal parking'}),
+
+  /* ---- Council tax ---- */
+  c('ctax',{id:'issue',label:'Issue',type:'choice',ask:'What’s your council tax question about?',
+    options:()=>opts(['Moving in or out','Discount or exemption','Payment problem','Bill query','Something else'])}),
+  c('ctax',{id:'acct',label:'Account no.',type:'text',optional:true,ask:'Do you have your council tax account number? (You can skip this.)',placeholder:'Shown on your bill'}),
+  c('ctax',{id:'location',label:'Property address',type:'text',ask:'Which property is it for?',placeholder:'e.g. 12 High Street'}),
+
+  /* ---- Common detail ---- */
+  {id:'details',label:'Details',type:'long',minLen:5,
+   ask:['Please tell us a bit more so we can get it to the right person.','Add the details the resident gave you.'],
+   hint:['A few sentences is plenty. Please don’t include card or bank details.','Record in the resident’s own words where possible.'],
+   placeholder:'Describe what happened…'},
+
+  /* ---- Public contact ---- */
+  {id:'contactPref',label:'Updates',type:'choice',mode:'public',
+   ask:'Would you like updates on this request?',
+   hint:'You can report anonymously, but then we can’t tell you what happened or ask follow-up questions.',
+   options:()=>[{value:'email',label:'Email me'},{value:'phone',label:'Phone or text me'},{value:'none',label:'No, keep it anonymous'}]},
+  {id:'name',label:'Name',type:'text',mode:'public',optional:true,ask:'What name should we use?',when:a=>a.contactPref&&a.contactPref!=='none'},
+  {id:'email',label:'Email',type:'email',mode:'public',ask:'What’s your email address?',when:a=>a.contactPref==='email'},
+  {id:'phone',label:'Phone',type:'phone',mode:'public',ask:'What’s the best phone number?',when:a=>a.contactPref==='phone'},
+
+  /* ---- Staff-only ---- */
+  {id:'channel',label:'Received by',type:'choice',mode:'staff',ask:'How did the resident contact us?',options:()=>opts(CONFIG.channels)},
+  {id:'name',label:'Caller name',type:'text',mode:'staff',ask:'Resident’s name?',placeholder:'Full name'},
+  {id:'email',label:'Email',type:'email',mode:'staff',optional:true,ask:'Resident’s email? (Skip if none.)'},
+  {id:'phone',label:'Phone',type:'phone',mode:'staff',optional:true,ask:'Resident’s phone? (Skip if none.)'},
+  {id:'updates',label:'Updates ok?',type:'choice',mode:'staff',ask:'Has the resident agreed to be updated using these details?',
+   when:a=>a.email||a.phone,options:()=>[{value:'yes',label:'Yes'},{value:'no',label:'No'}]},
+  {id:'priority',label:'Priority',type:'choice',mode:'staff',ask:'What priority should this have?',
+   options:a=>[{value:'Routine',label:'Routine'},{value:'Urgent',label:'Urgent'},{value:'Emergency',label:'Emergency (same day)'}]},
+  {id:'team',label:'Route to',type:'choice',mode:'staff',ask:'Which team should pick this up?',
+   options:a=>{const s=catOf(a)?.team; return CONFIG.teams.slice().sort((x,y)=>x===s?-1:y===s?1:0).map(t=>({value:t,label:t===s?t+' (suggested)':t,suggested:t===s}))}},
+  {id:'notes',label:'Internal notes',type:'long',mode:'staff',optional:true,internal:true,ask:'Any internal notes? These are never shown to the resident. (Optional)'}
+];
+
+/* ============ State ============ */
+let A = {};            // answers keyed by step id (kept even if step goes inactive; filtered when used)
+let finished = null;   // submitted record
+let error = '';
+let prevCount = 0;
+
+const active = () => STEPS.filter(s => (!s.mode || s.mode===MODE) && (!s.when || s.when(A)));
+const nextStep = () => active().find(s => !(s.id in A));
+const txt = v => Array.isArray(v) ? v[isStaff?1:0] : v;
+const display = (s,v) => {
+  if (v==='') return 'Skipped';
+  if (s.type==='choice'){ const o=s.options(A).find(o=>o.value===v); return o?o.label:v; }
+  if (s.type==='date'){ try{return new Date(v+'T00:00').toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'})}catch(e){} }
+  return v;
+};
+const choiceLabel = (s,v) => display(s,v).replace(/^\p{Extended_Pictographic}️?\s*/u,'');
+
+/* ============ DOM helpers ============ */
+const $ = id => document.getElementById(id);
+const el = (tag, cls, text) => { const n=document.createElement(tag); if(cls)n.className=cls; if(text!=null)n.textContent=text; return n; };
+const log = $('log'), inputEl = $('input');
+
+function bubble(kind, text, hint){
+  const m = el('div','msg '+kind);
+  m.appendChild(document.createTextNode(text));
+  if (hint){ m.appendChild(el('span','hint',hint)); }
+  log.appendChild(m); return m;
+}
+
+/* ============ Rendering ============ */
+function render(focus=true){
+  log.innerHTML=''; inputEl.innerHTML='';
+  $('title').textContent = CONFIG.council;
+  $('modepill').textContent = isStaff ? 'Staff – log a request' : 'Online request';
+  $('signout').hidden = !(isStaff && store.user);
+  const banner = $('banner');
+  banner.hidden = false;
+  banner.textContent = isStaff
+    ? (store.user ? `Signed in as ${store.user}. You are logging this request on behalf of a resident.` : 'Staff area – sign in to continue.')
+    : `In an emergency, call ${CONFIG.emergencyLine}. Don’t use this form.`;
+  $('foot-left').textContent = isStaff ? 'Internal use only' : 'We only use your details to deal with your request.';
+  const fr=$('foot-right'); fr.innerHTML='';
+  if (isStaff){ const n=store.requests.length; if(n){ const b=el('button','linkbtn',`Export ${n} logged request${n>1?'s':''} (this browser)`); b.onclick=()=>download('council-requests.json',store.requests); fr.appendChild(b);}
+    const w=el('a','linkbtn','Public form'); w.href=location.pathname; w.style.marginLeft='12px'; fr.appendChild(w); }
+  else { const w=el('a','linkbtn','Council staff'); w.href='?source=staff'; fr.appendChild(w); }
+
+  // Greeting
+  bubble('bot', isStaff
+    ? 'Hi. Let’s log a request for a resident. I’ll take you through it step by step.'
+    : `Hello! I’m the ${CONFIG.council} request assistant. I’ll ask a few quick questions so your request reaches the right team.`);
+
+  if (isStaff && !store.user){ finishRender(renderSignin, focus); return; }
+
+  const steps = active();
+  let current = null;
+  for (const s of steps){
+    if (!(s.id in A)){ current=s; break; }
+    bubble('bot', txt(s.ask), txt(s.hint));
+    bubble('user', display(s,A[s.id]));
+    const n = s.note && A[s.id]!=='' ? s.note(A[s.id]) : null;
+    if (n) bubble('bot note', n);
+  }
+
+  if (finished){ renderDone(); finishRender(null,false); return; }
+
+  if (current){
+    bubble('bot', txt(current.ask), txt(current.hint));
+    $('live').textContent = txt(current.ask);
+    finishRender(()=>renderInput(current), focus);
+  } else {
+    bubble('bot', 'Thanks. Please check everything below before you send it.');
+    log.appendChild(summaryCard());
+    $('live').textContent = 'Please review your request.';
+    finishRender(renderReview, focus);
+  }
+}
+
+function finishRender(fn, focus){
+  if (fn) fn();
+  // fade in only the bubbles added since last render
+  const kids=[...log.querySelectorAll('.msg')];
+  kids.slice(prevCount).forEach(k=>k.classList.add('new'));
+  prevCount = kids.length;
+  log.scrollTop = log.scrollHeight;
+  if (focus){ const f = inputEl.querySelector('input,textarea,.choices button,.btn.primary'); if(f) f.focus({preventScroll:true}); }
+}
+
+function tools(extra){
+  const t=el('div','tools');
+  const answered = active().filter(s=>s.id in A).length;
+  if (answered && !finished){
+    const b=el('button','linkbtn','← Back'); b.type='button'; b.onclick=goBack; t.appendChild(b);
+  }
+  if (answered && !finished){
+    const r=el('button','linkbtn','Start over'); r.type='button'; r.onclick=()=>{ if(confirm('Clear your answers and start again?')){A={};error='';prevCount=0;render();} }; t.appendChild(r);
+  }
+  if (extra) t.appendChild(extra);
+  if (t.childNodes.length) inputEl.appendChild(t);
+}
+
+function renderInput(s){
+  if (s.type==='choice'){
+    const box=el('div','choices'); box.setAttribute('role','group'); box.setAttribute('aria-label',txt(s.ask));
+    s.options(A).forEach(o=>{ const b=el('button', o.suggested?'suggested':'', o.label); b.type='button'; b.onclick=()=>answer(s,o.value); box.appendChild(b); });
+    inputEl.appendChild(box);
+  } else {
+    const form=el('form','ask'); form.noValidate=true;
+    const f=el('div','field');
+    const input = s.type==='long' ? el('textarea') : el('input');
+    input.id='answer'; input.setAttribute('aria-label',txt(s.ask));
+    if (s.type!=='long') input.type = {email:'email',phone:'tel',date:'date',text:'text'}[s.type]||'text';
+    if (s.placeholder) input.placeholder=s.placeholder;
+    if (s.type==='date' && s.noFuture) input.max=new Date().toISOString().slice(0,10);
+    if (s.type==='email') input.autocomplete='email';
+    if (s.type==='phone') input.autocomplete='tel';
+    if (s.type==='long') input.addEventListener('keydown',e=>{ if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();form.requestSubmit();} });
+    f.appendChild(input);
+    const send=el('button','btn primary','Send'); send.type='submit'; f.appendChild(send);
+    form.appendChild(f);
+    const err=el('p','err',error); err.setAttribute('role','alert'); form.appendChild(err);
+    form.onsubmit=e=>{ e.preventDefault(); submitText(s,input.value.trim()); };
+    inputEl.appendChild(form);
+    if (s.optional){ const sk=el('button','linkbtn','Skip this question'); sk.type='button'; sk.onclick=()=>answer(s,''); tools(sk); return; }
+  }
+  tools();
+}
+
+function validate(s,v){
+  if (!v) return 'Please enter an answer, or use Skip if you don’t have one.';
+  if (s.type==='email' && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)) return 'That doesn’t look like an email address. Check it and try again.';
+  if (s.type==='phone' && v.replace(/\D/g,'').length<10) return 'Please enter a full phone number including the area code.';
+  if (s.type==='date'){ if(isNaN(Date.parse(v))) return 'Please choose a date.'; if(s.noFuture && v>new Date().toISOString().slice(0,10)) return 'That date is in the future. Please choose a date that has passed.'; }
+  if (s.minLen && v.length<s.minLen) return 'Please add a little more detail.';
+  if (s.type==='text' && v.length<2) return 'Please add a little more detail.';
+  return '';
+}
+function submitText(s,v){
+  const e=validate(s,v);
+  if (e){ error=e; const p=inputEl.querySelector('.err'); if(p)p.textContent=e; const i=$('answer'); if(i){i.setAttribute('aria-invalid','true');i.focus();} return; }
+  answer(s,v);
+}
+function answer(s,v){ error=''; A[s.id]=v; render(); }
+function goBack(){
+  const done = active().filter(s=>s.id in A);
+  if (!done.length) return;
+  delete A[done[done.length-1].id]; error=''; prevCount=0; render();
+}
+function edit(id){ delete A[id]; error=''; prevCount=0; render(); }
+
+/* ---- Review & submit ---- */
+function summaryCard(){
+  const card=el('section','summary'); card.appendChild(el('h2',null,'Your request'));
+  const dl=el('dl');
+  active().filter(s=>s.id in A).forEach(s=>{
+    const r=el('div','row'+(s.internal?' internal':''));
+    r.appendChild(el('dt',null,s.label+(s.internal?' (internal)':'')));
+    r.appendChild(el('dd',null,display(s,A[s.id])));
+    const b=el('button','linkbtn','Change'); b.type='button'; b.setAttribute('aria-label','Change '+s.label); b.onclick=()=>edit(s.id);
+    r.appendChild(b); dl.appendChild(r);
+  });
+  card.appendChild(dl); return card;
+}
+function renderReview(){
+  const b=el('button','btn primary','Submit request'); b.type='button'; b.onclick=submit;
+  inputEl.appendChild(b);
+  if (!isStaff && (A.email||A.phone)){
+    inputEl.appendChild(el('p','err','')).style.color='var(--muted)';
+    inputEl.lastChild.textContent='By submitting you agree we can use these details to deal with your request.';
+  }
+  tools();
+}
+function autoPriority(){
+  if (A.priority) return A.priority;
+  if (A.category==='roads' && A.danger==='yes') return 'Urgent';
+  if (A.category==='flytip' && /^Hazardous/.test(A.size||'')) return 'Urgent';
+  if (A.category==='housing' && /homeless/.test(A.issue||'')) return 'Urgent';
+  if (A.category==='housing' && /^No heating/.test(A.repairUrgency||'')) return 'Urgent';
+  return 'Routine';
+}
+function submit(){
+  const d=new Date(), pad=n=>String(n).padStart(2,'0');
+  const rand=[...crypto.getRandomValues(new Uint8Array(3))].map(x=>x.toString(36).toUpperCase().padStart(2,'0')).join('').slice(0,5);
+  const ref=`${isStaff?'STF':'WEB'}-${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}-${rand}`;
+  const rows={}; active().filter(s=>s.id in A).forEach(s=>{ rows[s.id]=A[s.id]===''?null:A[s.id]; });
+  finished = {
+    reference:ref, submittedAt:d.toISOString(), source:isStaff?'staff':'website',
+    loggedBy:isStaff?store.user:null,
+    category:A.category, team:A.team || catOf(A).team, priority:autoPriority(),
+    anonymous:!isStaff && A.contactPref==='none',
+    answers:rows
+  };
+  store.add(finished);    // PROTOTYPE: replace with a POST to your case-management system
+  render(false);
+}
+function renderDone(){
+  const f=finished; log.appendChild(el('div',null)); // spacer
+  const wrap=el('div','done');
+  wrap.appendChild(el('div','msg bot',`Thank you, your request has been sent${f.anonymous?'':' to the '+f.team+' team'}.`));
+  const r=el('div','ref',f.reference); r.setAttribute('aria-label','Reference '+f.reference.split('').join(' '));
+  wrap.appendChild(r);
+  wrap.appendChild(el('div','msg bot',
+    `${isStaff?'Give this reference to the resident. ':'Please keep this reference. '}Priority: ${f.priority}. We aim to respond ${CONFIG.responseTimes[f.priority]}.`+
+    (f.anonymous?' Because this was anonymous, we won’t be able to send you updates.':'')));
+  log.appendChild(wrap);
+  $('live').textContent='Request sent. Reference '+f.reference;
+  inputEl.innerHTML='';
+  const row=el('div','choices');
+  const dl=el('button','',`Download a copy (JSON)`); dl.type='button'; dl.onclick=()=>download(f.reference+'.json',f); row.appendChild(dl);
+  const again=el('button','btn primary',isStaff?'Log another request':'Make another request'); again.type='button';
+  again.onclick=()=>{A={};finished=null;error='';prevCount=0;render();}; row.appendChild(again);
+  inputEl.appendChild(row);
+  log.scrollTop=log.scrollHeight;
+  again.focus({preventScroll:true});
+}
+function download(name,obj){
+  const a=el('a'); a.href=URL.createObjectURL(new Blob([JSON.stringify(obj,null,2)],{type:'application/json'})); a.download=name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+
+/* ---- Staff sign-in (DEMO placeholder – use real SSO in production) ---- */
+function renderSignin(){
+  bubble('bot','First, please sign in with your staff details.');
+  const form=el('form','signin'); form.noValidate=true;
+  const l1=el('label','l','Staff name or ID'); l1.htmlFor='su'; const u=el('input'); u.id='su'; u.autocomplete='username'; u.style.cssText='font:inherit;padding:10px 12px;border:1.5px solid #8b979d;border-radius:12px;min-height:44px';
+  const l2=el('label','l','Access code'); l2.htmlFor='sp'; const p=el('input'); p.id='sp'; p.type='password'; p.autocomplete='current-password'; p.style.cssText=u.style.cssText;
+  const err=el('p','err',''); err.setAttribute('role','alert');
+  const go=el('button','btn primary','Sign in'); go.type='submit'; go.style.alignSelf='flex-start';
+  form.append(l1,u,l2,p,err,go);
+  form.appendChild(el('p','err','Prototype only: any name, access code “'+CONFIG.staffDemoCode+'”. Replace with your council’s single sign-on.')).style.color='var(--muted)';
+  form.onsubmit=e=>{ e.preventDefault();
+    if(!u.value.trim()){err.textContent='Please enter your staff name or ID.';u.focus();return;}
+    if(p.value!==CONFIG.staffDemoCode){err.textContent='That access code isn’t right.';p.focus();return;}
+    store.user=u.value.trim(); prevCount=0; render(); };
+  inputEl.appendChild(form);
+}
+$('signout').onclick=()=>{ store.user=null; A={}; finished=null; prevCount=0; render(); };
+
+render();
+</script>
+</body>
+</html>
